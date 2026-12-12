@@ -105,7 +105,17 @@
     letter-spacing:.24em;text-transform:uppercase;margin-bottom:24px;
   }
   .section-label::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,var(--line),transparent)}
-  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;padding-bottom:80px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+  /* ---------- live repo files ---------- */
+  #updates{padding-top:56px;padding-bottom:72px}
+  .files{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+  .file-card{display:flex;flex-direction:column;min-height:190px;text-decoration:none;color:inherit}
+  .file-card .num{display:flex;align-items:center;gap:10px}
+  .file-card h3{word-break:break-word}
+  .file-card p{flex:1;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .file-card .tag{align-self:flex-start;margin-top:14px}
+  .file-card.link-in{border-color:rgba(34,211,238,.6);box-shadow:0 12px 40px rgba(34,211,238,.12)}
+  .hint{color:var(--muted);font-size:13px;margin-top:14px}
   .card{
     position:relative;overflow:hidden;padding:28px;border-radius:20px;
     border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);
@@ -185,6 +195,14 @@
         </article>
       </div>
     </section>
+
+    <section id="updates">
+      <div class="section-label reveal">仓库动态 / LIVE FILES</div>
+      <div class="files" id="files">
+        <article class="card reveal"><div class="num">载入中</div><h3>正在读取仓库文件…</h3></article>
+      </div>
+      <p class="hint reveal" id="filesHint">文件列表来自 GitHub 仓库，新增文件后会自动出现在这里。</p>
+    </section>
   </main>
 
   <footer>
@@ -212,6 +230,52 @@
     });
   },{threshold:.12});
   document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+
+  // live repo files — new files appear here automatically
+  (async()=>{
+    const box=document.getElementById('files');
+    const hint=document.getElementById('filesHint');
+    const base='https://api.github.com/repos/Yeenbo1987/yeyeye';
+    const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    try{
+      const res=await fetch(base+'/contents',{headers:{Accept:'application/vnd.github+json'}});
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      const items=(await res.json()).filter(f=>f.name!=='index.html'&&f.type==='file');
+      // find filenames touched by the most recent commit
+      let changed=new Set();
+      try{
+        const commits=await fetch(base+'/commits?per_page=1').then(r=>r.json());
+        if(commits[0]&&commits[0].files) changed=new Set(commits[0].files.map(f=>f.filename.split('/').pop()));
+      }catch(e){}
+      const cards=await Promise.all(items.map(async f=>{
+        let desc='仓库中的一个文件，点击查看内容。';
+        if(/\.md$/i.test(f.name)){
+          try{
+            const raw=await fetch(f.download_url).then(r=>r.text());
+            const lines=raw.split(/\r?\n/);
+            const i=lines.findIndex(l=>/^##\s+/.test(l));
+            const title=i>=0?lines[i].replace(/^##\s+/,''):'';
+            const body=lines.slice(i+1).find(l=>l.trim()&&!/^[#\-`|\>]/.test(l.trim()))
+                    || lines.slice(i+1).find(l=>/^-\s+/.test(l.trim()))||'';
+            if(title) desc=title+(body?' —— '+body.replace(/^-\s*/,''):'');
+          }catch(e){}
+        }
+        const isNew=changed.has(f.name);
+        return `<a class="card file-card reveal ${isNew?'link-in':''}" href="${esc(f.html_url)}" target="_blank" rel="noopener">
+          <div class="num">${isNew?'NEW · 最近更新':'文件 · FILE'}</div>
+          <h3>${esc(f.name)}</h3>
+          <p>${esc(desc)}</p>
+          <span class="tag">${(f.size/1024).toFixed(1)} KB · 查看 →</span>
+        </a>`;
+      }));
+      box.innerHTML=cards.join('')||'<article class="card reveal"><h3>暂无文件</h3></article>';
+      document.querySelectorAll('#files .reveal').forEach(el=>io.observe(el));
+      hint.textContent='文件列表来自 GitHub 仓库，新增文件后刷新页面即可看到。';
+    }catch(e){
+      document.getElementById('filesHint').textContent='动态列表加载失败，可前往 GitHub 仓库查看全部文件。';
+      box.innerHTML='<a class="card file-card reveal" href="https://github.com/Yeenbo1987/yeyeye" target="_blank" rel="noopener"><div class="num">仓库文件</div><h3>前往 GitHub 查看 →</h3><p>点击打开仓库文件列表。</p></a>';
+    }
+  })();
 </script>
 </body>
 </html>
