@@ -1,3 +1,5 @@
+---
+---
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -197,11 +199,20 @@
     </section>
 
     <section id="updates">
-      <div class="section-label reveal">仓库动态 / LIVE FILES</div>
+      <div class="section-label reveal">仓库文件 / REPO FILES</div>
       <div class="files" id="files">
-        <article class="card reveal"><div class="num">载入中</div><h3>正在读取仓库文件…</h3></article>
+        {% for f in site.static_files %}
+        {% unless f.name == 'index.html' %}
+        <a class="card file-card reveal" href="https://github.com/Yeenbo1987/yeyeye/blob/main/{{ f.path | uri_escape }}" target="_blank" rel="noopener">
+          <div class="num">文件 · FILE</div>
+          <h3>{{ f.name }}</h3>
+          <p>仓库文件 {{ f.relative_path }}，点击查看内容。</p>
+          <span class="tag">查看文件 →</span>
+        </a>
+        {% endunless %}
+        {% endfor %}
       </div>
-      <p class="hint reveal" id="filesHint">文件列表来自 GitHub 仓库，新增文件后会自动出现在这里。</p>
+      <p class="hint reveal" id="filesHint">文件列表在站点构建时生成；新增文件后刷新页面即可看到。</p>
     </section>
   </main>
 
@@ -231,60 +242,6 @@
   },{threshold:.12});
   document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
 
-  // live repo files — new files appear here automatically
-  (async()=>{
-    const box=document.getElementById('files');
-    const hint=document.getElementById('filesHint');
-    const base='https://api.github.com/repos/Yeenbo1987/yeyeye';
-    const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    try{
-      const res=await fetch(base+'/contents',{headers:{Accept:'application/vnd.github+json'}});
-      if(!res.ok) throw new Error('HTTP '+res.status);
-      const items=(await res.json()).filter(f=>f.name!=='index.html'&&f.type==='file');
-      // find filenames touched by recent commits (single-commit API includes files)
-      let changed=new Set();
-      try{
-        const commits=await fetch(base+'/commits?per_page=8').then(r=>r.json());
-        for(const c of commits){
-          const detail=await fetch(base+'/commits/'+c.sha).then(r=>r.json());
-          (detail.files||[]).forEach(f=>{
-            const name=f.filename.split('/').pop();
-            if(name!=='index.html') changed.add(name);
-          });
-          if(changed.size) break;
-        }
-      }catch(e){}
-      const cards=await Promise.all(items.map(async f=>{
-        let desc='仓库中的一个文件，点击查看内容。';
-        if(/\.md$/i.test(f.name)){
-          try{
-            const raw=await fetch(f.download_url).then(r=>r.text());
-            const lines=raw.split(/\r?\n/);
-            const heads=lines.map((l,i)=>{const m=/^##\s+(.+)/.exec(l);return m?{i,t:m[1].trim()}:null})
-                             .filter(Boolean).filter(h=>!/^(标题|概述|简介)$/.test(h.t));
-            for(const h of heads){
-              const b=lines.slice(h.i+1).find(l=>l.trim()&&!/^[#\-`|\>]/.test(l.trim()))
-                   || lines.slice(h.i+1).find(l=>/^-\s+/.test(l.trim()))||'';
-              if(b){desc=h.t+' —— '+b.replace(/^-\s*/,'');break;}
-            }
-          }catch(e){}
-        }
-        const isNew=changed.has(f.name);
-        return `<a class="card file-card reveal ${isNew?'link-in':''}" href="${esc(f.html_url)}" target="_blank" rel="noopener">
-          <div class="num">${isNew?'NEW · 最近更新':'文件 · FILE'}</div>
-          <h3>${esc(f.name)}</h3>
-          <p>${esc(desc)}</p>
-          <span class="tag">${(f.size/1024).toFixed(1)} KB · 查看 →</span>
-        </a>`;
-      }));
-      box.innerHTML=cards.join('')||'<article class="card reveal"><h3>暂无文件</h3></article>';
-      document.querySelectorAll('#files .reveal').forEach(el=>io.observe(el));
-      hint.textContent='文件列表来自 GitHub 仓库，新增文件后刷新页面即可看到。';
-    }catch(e){
-      document.getElementById('filesHint').textContent='动态列表加载失败，可前往 GitHub 仓库查看全部文件。';
-      box.innerHTML='<a class="card file-card reveal" href="https://github.com/Yeenbo1987/yeyeye" target="_blank" rel="noopener"><div class="num">仓库文件</div><h3>前往 GitHub 查看 →</h3><p>点击打开仓库文件列表。</p></a>';
-    }
-  })();
 </script>
 </body>
 </html>
