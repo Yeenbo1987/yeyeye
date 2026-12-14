@@ -43,9 +43,9 @@ name="叶子"
 age=40
 print(name,age)
 ```
-[👉 点击查看我的 Python 学习日志](python学习计划.md)
 ## 踩坑与修复
 - 无
 
 ## 一句话总结
 今天学习了如何使用变量存储数据，并通过 `print` 函数输出这些数据。
+[👉 点击查看我的 Python 学习日志](python学习计划.md)
